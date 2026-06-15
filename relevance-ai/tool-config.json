@@ -1,0 +1,69 @@
+{
+  "_comment": "DPX tools for Relevance AI agents. Create each tool via Tools → Create Tool → API Tool in the Relevance AI dashboard.",
+  "tools": [
+    {
+      "name": "DPX Oracle Stability Check",
+      "description": "Check current macro stability and settlement conditions. Returns STABLE, CAUTION, or UNSTABLE with a score and AI reasoning. Always run before quoting or executing a settlement.",
+      "api_config": {
+        "method": "GET",
+        "url": "https://stability.untitledfinancial.com/reliability",
+        "headers": { "Accept": "application/json" },
+        "params": {}
+      },
+      "output_mapping": {
+        "status": "$.status",
+        "score": "$.score",
+        "recommendation": "$.recommendation"
+      }
+    },
+    {
+      "name": "DPX Fee Quote",
+      "description": "Get a binding fee quote for a DPX settlement. Requires settlement amount in USD. Returns core fee (1.50%), FX surcharge (0.40% cross-currency), ESG fee (0–0.50%), total all-in rate, and net recipient amount. Quote valid 300 seconds.",
+      "api_config": {
+        "method": "GET",
+        "url": "https://stability.untitledfinancial.com/quote",
+        "headers": { "Accept": "application/json" },
+        "params": {
+          "amountUsd": "{{amountUsd}}",
+          "hasFx": "{{hasFx}}",
+          "esgScore": "{{esgScore}}"
+        }
+      },
+      "inputs": {
+        "amountUsd": { "type": "number", "required": true, "description": "Settlement amount in USD" },
+        "hasFx": { "type": "boolean", "required": false, "description": "true if cross-currency" },
+        "esgScore": { "type": "number", "required": false, "description": "Counterparty ESG score 0-100" }
+      }
+    },
+    {
+      "name": "DPX ESG Score",
+      "description": "Get the live ESG (Environmental, Social, Governance) score for a counterparty wallet address. Score 0–100. Scores ≤40 trigger on-chain ESG impact pool contribution at settlement.",
+      "api_config": {
+        "method": "GET",
+        "url": "https://esg.untitledfinancial.com/esg-score",
+        "headers": { "Accept": "application/json" },
+        "params": {
+          "address": "{{walletAddress}}"
+        }
+      },
+      "inputs": {
+        "walletAddress": { "type": "string", "required": true, "description": "Counterparty Ethereum wallet address (0x...)" }
+      }
+    },
+    {
+      "name": "DPX Rail Health",
+      "description": "Check the operational status of a payment rail or corridor such as SEPA, FedACH, PIX, SWIFT, or CHAPS.",
+      "api_config": {
+        "method": "GET",
+        "url": "https://stability.untitledfinancial.com/rail-status",
+        "headers": { "Accept": "application/json" },
+        "params": {
+          "corridor": "{{corridor}}"
+        }
+      },
+      "inputs": {
+        "corridor": { "type": "string", "required": false, "description": "Rail name: SEPA, FedACH, PIX, SWIFT, CHAPS" }
+      }
+    }
+  ]
+}

@@ -1,0 +1,77 @@
+{
+  "_comment": "DPX tool definitions for Vapi voice agents. Add each tool in Vapi dashboard → Tools → Add Tool → Custom Function → Paste definition.",
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "check_settlement_conditions",
+        "description": "Check current macro stability and settlement recommendation from the DPX oracle. Returns STABLE, CAUTION, or UNSTABLE with a score and AI reasoning. Always call this before executing a settlement.",
+        "parameters": {
+          "type": "object",
+          "properties": {},
+          "required": []
+        }
+      },
+      "server": {
+        "url": "https://stability.untitledfinancial.com/reliability",
+        "method": "GET"
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "get_settlement_quote",
+        "description": "Get a binding fee quote for a DPX settlement. Returns core fee (1.50%), FX fee (0.40% if cross-currency), ESG fee (0–0.50%), total all-in rate, and net amount the recipient receives. Quote is valid for 300 seconds.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "amountUsd":  { "type": "number", "description": "Settlement amount in USD" },
+            "hasFx":      { "type": "boolean", "description": "true if cross-currency settlement" },
+            "esgScore":   { "type": "number", "description": "Counterparty ESG score 0–100. Use 75 if unknown." }
+          },
+          "required": ["amountUsd"]
+        }
+      },
+      "server": {
+        "url": "https://stability.untitledfinancial.com/quote",
+        "method": "GET"
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "get_esg_score",
+        "description": "Get live ESG score for a counterparty wallet address or entity. Score 0–100. Higher score = lower compliance fee. Scores ≤40 trigger on-chain ESG redistribution.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "entity": { "type": "string", "description": "Wallet address (0x...) or LEI of the counterparty" }
+          },
+          "required": ["entity"]
+        }
+      },
+      "server": {
+        "url": "https://esg.untitledfinancial.com/esg-score",
+        "method": "GET"
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "check_rail_health",
+        "description": "Check health of a payment rail or corridor (SEPA, FedACH, PIX, SWIFT, CHAPS, etc.).",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "corridor": { "type": "string", "description": "Rail name: SEPA, FedACH, PIX, SWIFT, CHAPS, etc." }
+          },
+          "required": []
+        }
+      },
+      "server": {
+        "url": "https://stability.untitledfinancial.com/rail-status",
+        "method": "GET"
+      }
+    }
+  ]
+}

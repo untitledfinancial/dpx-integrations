@@ -1,0 +1,88 @@
+{
+  "_comment": "DPX nodes for n8n. Import via Settings → Community Nodes → Install, or manually via workflow JSON.",
+  "nodes": [
+    {
+      "name": "DPX: Get Settlement Quote",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "parameters": {
+        "method": "GET",
+        "url": "https://stability.untitledfinancial.com/quote",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            { "name": "amountUsd", "value": "={{ $json.amountUsd }}" },
+            { "name": "hasFx",     "value": "={{ $json.hasFx ?? false }}" },
+            { "name": "esgScore",  "value": "={{ $json.esgScore ?? 75 }}" }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "name": "DPX: Oracle Stability Check",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "parameters": {
+        "method": "GET",
+        "url": "https://stability.untitledfinancial.com/reliability",
+        "options": {}
+      }
+    },
+    {
+      "name": "DPX: ESG Score",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "parameters": {
+        "method": "GET",
+        "url": "https://esg.untitledfinancial.com/esg-score",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            { "name": "address", "value": "={{ $json.walletAddress }}" }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "name": "DPX: Rail Health",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "parameters": {
+        "method": "GET",
+        "url": "https://stability.untitledfinancial.com/rail-status",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            { "name": "corridor", "value": "={{ $json.corridor }}" }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "name": "DPX: Settlement Authorization Clearance",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.untitledfinancial.com/integration/verify",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Content-Type", "value": "application/json" }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            { "name": "walletAddress", "value": "={{ $json.walletAddress }}" },
+            { "name": "apiKey",        "value": "={{ $json.apiKey }}" }
+          ]
+        },
+        "options": {}
+      }
+    }
+  ]
+}

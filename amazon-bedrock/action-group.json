@@ -1,0 +1,23 @@
+{
+  "_comment": "DPX Action Group config for Amazon Bedrock. Upload openapi-bedrock.yaml to S3 first, then reference the bucket/key below.",
+  "actionGroupName": "DPXProtocol",
+  "description": "DPX settlement rail — live fee quotes, ESG scoring, oracle stability, and rail health on Base mainnet.",
+  "actionGroupState": "ENABLED",
+  "actionGroupExecutor": {
+    "customControl": "RETURN_CONTROL"
+  },
+  "apiSchema": {
+    "s3": {
+      "s3BucketName": "YOUR_BUCKET_NAME",
+      "s3ObjectKey": "dpx-openapi.yaml"
+    }
+  },
+  "_setup_instructions": {
+    "step1": "Upload openapi-bedrock.yaml from this directory to an S3 bucket your Bedrock agent can access",
+    "step2": "Replace YOUR_BUCKET_NAME above with your actual bucket name",
+    "step3": "In AWS Console → Bedrock → Agents → your agent → Action Groups → Add",
+    "step4": "Select 'Define with API schemas' → 'Amazon S3 location' → paste your bucket/key",
+    "step5": "Set Action group executor to 'Return control' — DPX returns structured data, your agent decides what to do",
+    "step6": "Prepare and deploy the agent version"
+  }
+}

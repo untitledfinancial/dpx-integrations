@@ -1,0 +1,70 @@
+# DPX Vertex AI Extension config
+# Deploy via: gcloud ai extensions create --config=extension-config.yaml
+# Or import via Vertex AI Studio → Extensions → Create
+
+displayName: DPX Protocol
+description: >
+  DPX programmable settlement rail — live oracle stability, fee quotes, ESG scoring,
+  and payment rail health for AI agents and treasury automation on Base mainnet.
+
+manifest:
+  name: dpx_protocol
+  description: DPX settlement intelligence tools
+  contact: case@untitledfinancial.com
+  apiSpec:
+    openApiGcsUri: gs://YOUR_BUCKET/dpx-openapi.yaml  # upload openapi-bedrock.yaml (compatible)
+
+# Alternative: inline authSpec for direct REST calls
+runtimeConfig:
+  codeInterpreterConfig:
+    enabled: false
+  vertexAiSearchConfig:
+    enabled: false
+
+# Tool descriptions for Gemini models
+tools:
+  - name: getOracleReliability
+    description: >
+      Check current DPX macro stability. Returns STABLE, CAUTION, or UNSTABLE
+      with a score 0-100 and AI-synthesised reasoning. Call before any settlement.
+    endpoint: https://stability.untitledfinancial.com/reliability
+    method: GET
+
+  - name: getSettlementQuote
+    description: >
+      Get a binding fee quote for a DPX settlement. Provide amountUsd (required),
+      hasFx (boolean, cross-currency), esgScore (0-100). Returns total all-in rate
+      and net amount. Valid 300 seconds.
+    endpoint: https://stability.untitledfinancial.com/quote
+    method: GET
+    parameters:
+      - name: amountUsd
+        type: NUMBER
+        required: true
+      - name: hasFx
+        type: BOOLEAN
+        required: false
+      - name: esgScore
+        type: NUMBER
+        required: false
+
+  - name: getEsgScore
+    description: >
+      Get live ESG score for a counterparty Ethereum wallet address. Returns score
+      0-100. Scores at or below 40 trigger impact pool contribution on settlement.
+    endpoint: https://esg.untitledfinancial.com/esg-score
+    method: GET
+    parameters:
+      - name: address
+        type: STRING
+        required: false
+
+  - name: getRailStatus
+    description: >
+      Check health of a payment rail: SEPA, FedACH, PIX, SWIFT, CHAPS, etc.
+    endpoint: https://stability.untitledfinancial.com/rail-status
+    method: GET
+    parameters:
+      - name: corridor
+        type: STRING
+        required: false
