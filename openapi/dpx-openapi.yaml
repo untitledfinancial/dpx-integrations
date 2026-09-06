@@ -1,0 +1,399 @@
+openapi: 3.1.0
+info:
+  title: DPX Protocol API
+  version: 1.0.0
+  description: |
+    Compliance-grade cross-border settlement intelligence for AI agents and B2B treasury systems.
+
+    **Base URLs**
+    - Settlement / Oracle: `https://stability.untitledfinancial.com`
+    - ESG Scoring:         `https://esg.untitledfinancial.com`
+    - Compliance / AML:    `https://compliance.untitledfinancial.com`
+    - Core API:            `https://api.untitledfinancial.com`
+    - Intelligence:        `https://intelligence.untitledfinancial.com`
+    - MCP Tools:           `https://mcp.untitledfinancial.com/mcp`
+
+    **Authentication**
+    - Header: `X-DPX-API-Key: <key>`
+    - MCP tools: x402 payment protocol (HTTP 402 handshake)
+
+    **Integration verification**
+    Before first settlement call, verify your wallet address via `POST /integration/verify`.
+
+  contact:
+    name: DPX Protocol
+    url: https://docs.untitledfinancial.com
+    email: case@untitledfinancial.com
+  license:
+    name: Proprietary
+
+servers:
+  - url: https://api.untitledfinancial.com
+    description: Core API (settlement execution, integration verification)
+  - url: https://stability.untitledfinancial.com
+    description: Oracle / Rail health / FX intelligence
+  - url: https://esg.untitledfinancial.com
+    description: ESG counterparty scoring
+  - url: https://compliance.untitledfinancial.com
+    description: AML / Compliance screening
+  - url: https://intelligence.untitledfinancial.com
+    description: Macro intelligence endpoints
+
+security:
+  - ApiKeyAuth: []
+
+components:
+  securitySchemes:
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: X-DPX-API-Key
+
+  schemas:
+
+    OracleDecision:
+      type: string
+      enum: [PROCEED, CAUTION, HOLD]
+      description: Pre-settlement oracle decision
+
+    OracleResult:
+      type: object
+      properties:
+        status:        { type: string, enum: [STABLE, CAUTION, CRITICAL] }
+        score:         { type: number, minimum: 0, maximum: 100 }
+        primarySignal: { type: string }
+        reasoning:     { type: string }
+        timestamp:     { type: string, format: date-time }
+
+    ESGResult:
+      type: object
+      properties:
+        address:    { type: string }
+        score:      { type: number, minimum: 0, maximum: 100 }
+        esgScore:   { type: number, minimum: 0, maximum: 100 }
+        rating:     { type: string, enum: [HIGH, MEDIUM, LOW, UNSCORED] }
+        sfdrStatus: { type: string, enum: [COMPLIANT, REVIEW, NON_COMPLIANT, UNSCORED] }
+        flags:      { type: array, items: { type: string } }
+        timestamp:  { type: string, format: date-time }
+
+    ComplianceResult:
+      type: object
+      properties:
+        address:        { type: string }
+        status:         { type: string, enum: [CLEAR, REVIEW, BLOCKED] }
+        amlScore:       { type: number, minimum: 0, maximum: 100 }
+        riskScore:      { type: number }
+        sanctionsMatch: { type: boolean }
+        flags:          { type: array, items: { type: string } }
+        timestamp:      { type: string, format: date-time }
+
+    QuoteRequest:
+      type: object
+      required: [amountUsd]
+      properties:
+        amountUsd:           { type: number, minimum: 0, description: Settlement amount in USD }
+        destinationCurrency: { type: string, default: USD, description: ISO 4217 target currency }
+        counterpartyWallet:  { type: string, description: Enables ESG-adjusted fee pricing }
+        corridor:            { type: string, example: USD-EUR }
+
+    QuoteResult:
+      type: object
+      properties:
+        quoteId:         { type: string }
+        amountUsd:       { type: number }
+        feeTotal:        { type: number }
+        totalFeePercent: { type: string }
+        netAmount:       { type: number }
+        netCurrency:     { type: string }
+        settlementAsset: { type: string, example: USDC }
+        chain:           { type: string, example: base }
+        expiresAt:       { type: string, format: date-time }
+
+    SettlementRequest:
+      type: object
+      required: [quoteId, senderWallet, recipientWallet]
+      properties:
+        quoteId:         { type: string }
+        senderWallet:    { type: string }
+        recipientWallet: { type: string }
+        reference:       { type: string }
+        metadata:        { type: object, additionalProperties: { type: string } }
+
+    SettlementResult:
+      type: object
+      properties:
+        settlementId: { type: string }
+        txHash:       { type: string, nullable: true }
+        status:       { type: string, enum: [PENDING, CONFIRMED, FAILED] }
+        chain:        { type: string }
+        timestamp:    { type: string, format: date-time }
+
+    VerificationRequest:
+      type: object
+      required: [walletAddress]
+      properties:
+        walletAddress: { type: string }
+
+    VerificationResult:
+      type: object
+      properties:
+        verificationId:     { type: string }
+        walletAddress:      { type: string }
+        depositAddress:     { type: string }
+        requiredAmountUsdc: { type: number }
+        network:            { type: string }
+        expiresAt:          { type: string, format: date-time }
+
+    Error:
+      type: object
+      properties:
+        error:   { type: string }
+        message: { type: string }
+        code:    { type: integer }
+
+paths:
+
+  # ── Oracle ──────────────────────────────────────────────────────────────────
+
+  /reliability:
+    servers:
+      - url: https://stability.untitledfinancial.com
+    get:
+      summary: Pre-settlement oracle (free, no auth required)
+      operationId: oracle.stability
+      tags: [Oracle]
+      security: []
+      responses:
+        '200':
+          description: Current oracle decision
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OracleResult' }
+
+  /rail-status:
+    servers:
+      - url: https://stability.untitledfinancial.com
+    get:
+      summary: Settlement rail health by corridor
+      operationId: oracle.railStatus
+      tags: [Oracle]
+      parameters:
+        - in: query
+          name: corridor
+          schema: { type: string }
+          example: USD-EUR
+      responses:
+        '200':
+          description: Rail status list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    corridor:  { type: string }
+                    status:    { type: string, enum: [OPERATIONAL, DEGRADED, DOWN] }
+                    latencyMs: { type: number }
+
+  /fx-intelligence:
+    servers:
+      - url: https://stability.untitledfinancial.com
+    get:
+      summary: FX stress indicator for settlement timing
+      operationId: oracle.fxIntelligence
+      tags: [Oracle]
+      responses:
+        '200':
+          description: FX stress intelligence
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  stressLevel: { type: string, enum: [LOW, MEDIUM, HIGH, EXTREME] }
+                  summary:     { type: string }
+                  timestamp:   { type: string, format: date-time }
+
+  # ── ESG ─────────────────────────────────────────────────────────────────────
+
+  /esg-score:
+    servers:
+      - url: https://esg.untitledfinancial.com
+    get:
+      summary: ESG counterparty score (SFDR/CSRD aligned)
+      operationId: esg.score
+      tags: [ESG]
+      parameters:
+        - in: query
+          name: address
+          required: true
+          schema: { type: string }
+          description: Counterparty wallet address or legal entity identifier
+      responses:
+        '200':
+          description: ESG score and SFDR status
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ESGResult' }
+
+  /v1/intelligence/sfdr-dashboard:
+    servers:
+      - url: https://intelligence.untitledfinancial.com
+    get:
+      summary: Full SFDR PAI dashboard for a counterparty
+      operationId: esg.sfdrDashboard
+      tags: [ESG, Intelligence]
+      parameters:
+        - in: query
+          name: address
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: All SFDR PAI indicators
+          content:
+            application/json:
+              schema: { type: object }
+
+  # ── Compliance ───────────────────────────────────────────────────────────────
+
+  /screen:
+    servers:
+      - url: https://compliance.untitledfinancial.com
+    get:
+      summary: AML/sanctions compliance screen
+      operationId: compliance.screen
+      tags: [Compliance]
+      parameters:
+        - in: query
+          name: address
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Compliance decision
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ComplianceResult' }
+
+  # ── Settlement ───────────────────────────────────────────────────────────────
+
+  /v1/settlement/quote:
+    post:
+      summary: Get a settlement quote with fee breakdown
+      operationId: settlement.quote
+      tags: [Settlement]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/QuoteRequest' }
+      responses:
+        '200':
+          description: Settlement quote
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/QuoteResult' }
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /v1/settlement/execute:
+    post:
+      summary: Execute settlement on Base / Tempo chain
+      operationId: settlement.execute
+      tags: [Settlement]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SettlementRequest' }
+      responses:
+        '200':
+          description: Settlement initiated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SettlementResult' }
+        '402':
+          description: x402 payment required (MCP mode)
+        '422':
+          description: Compliance gate blocked settlement
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /v1/settlement/status:
+    get:
+      summary: Poll settlement execution status
+      operationId: settlement.status
+      tags: [Settlement]
+      parameters:
+        - in: query
+          name: id
+          required: true
+          schema: { type: string }
+          description: settlementId from execute response
+      responses:
+        '200':
+          description: Current settlement status
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SettlementResult' }
+
+  # ── Integration verification ─────────────────────────────────────────────────
+
+  /integration/verify:
+    post:
+      summary: Start wallet verification flow (send 0.01 USDC)
+      operationId: integration.verify
+      tags: [Integration]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/VerificationRequest' }
+      responses:
+        '200':
+          description: Verification instructions
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VerificationResult' }
+
+  /integration/status:
+    get:
+      summary: Check verification status
+      operationId: integration.status
+      tags: [Integration]
+      parameters:
+        - in: query
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Verification result
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  verified:  { type: boolean }
+                  status:    { type: string }
+                  confirmedAt: { type: string, format: date-time, nullable: true }
+
+tags:
+  - name: Oracle
+    description: Pre-settlement stability oracle, rail health, FX intelligence
+  - name: ESG
+    description: ESG counterparty scoring, SFDR/CSRD compliance
+  - name: Compliance
+    description: AML behavioral screening, sanctions checking
+  - name: Settlement
+    description: Quote, execute, and monitor cross-border settlements
+  - name: Intelligence
+    description: Macro intelligence — cascade risk, FX stress, shipping disruption
+  - name: Integration
+    description: Wallet verification and onboarding

@@ -1,0 +1,194 @@
+{
+  "name": "DPX B2B Settlement — Pre-settlement Check + Execute",
+  "description": "Runs DPX oracle, ESG, and compliance checks before executing a cross-border settlement. Triggered by webhook (Stripe invoice finalized, ERP payment order, or manual trigger).",
+  "nodes": [
+    {
+      "id": "trigger",
+      "name": "Webhook Trigger",
+      "type": "n8n-nodes-base.webhook",
+      "position": [200, 300],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "dpx-settlement",
+        "responseMode": "responseNode",
+        "options": {}
+      }
+    },
+    {
+      "id": "validate_input",
+      "name": "Validate Payment Data",
+      "type": "n8n-nodes-base.code",
+      "position": [420, 300],
+      "parameters": {
+        "jsCode": "const data = $input.item.json;\nconst amountUsd = data.amount_usd ?? data.amount ?? 0;\nconst wallet = data.counterparty_wallet ?? '';\nconst currency = data.destination_currency ?? 'USD';\n\nif (amountUsd < 10000 && currency === 'USD') {\n  throw new Error('Amount below DPX threshold ($10,000) and not cross-currency');\n}\n\nreturn [{ json: { amountUsd, counterpartyWallet: wallet, destinationCurrency: currency, reference: data.reference ?? '', metadata: data.metadata ?? {} } }];"
+      }
+    },
+    {
+      "id": "oracle_check",
+      "name": "DPX Oracle — Stability Check",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [640, 200],
+      "parameters": {
+        "method": "GET",
+        "url": "https://stability.untitledfinancial.com/reliability",
+        "options": { "timeout": 10000 },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Accept", "value": "application/json" },
+            { "name": "X-DPX-API-Key", "value": "={{ $env.DPX_API_KEY }}" }
+          ]
+        }
+      }
+    },
+    {
+      "id": "esg_check",
+      "name": "DPX ESG — Counterparty Score",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [640, 340],
+      "parameters": {
+        "method": "GET",
+        "url": "https://esg.untitledfinancial.com/esg-score",
+        "sendHeaders": true,
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            { "name": "address", "value": "={{ $node['Validate Payment Data'].json.counterpartyWallet }}" }
+          ]
+        },
+        "headerParameters": {
+          "parameters": [
+            { "name": "Accept", "value": "application/json" },
+            { "name": "X-DPX-API-Key", "value": "={{ $env.DPX_API_KEY }}" }
+          ]
+        }
+      }
+    },
+    {
+      "id": "compliance_check",
+      "name": "DPX Compliance — AML Screen",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [640, 480],
+      "parameters": {
+        "method": "GET",
+        "url": "https://compliance.untitledfinancial.com/screen",
+        "sendHeaders": true,
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            { "name": "address", "value": "={{ $node['Validate Payment Data'].json.counterpartyWallet }}" }
+          ]
+        },
+        "headerParameters": {
+          "parameters": [
+            { "name": "Accept", "value": "application/json" },
+            { "name": "X-DPX-API-Key", "value": "={{ $env.DPX_API_KEY }}" }
+          ]
+        }
+      }
+    },
+    {
+      "id": "decision_gate",
+      "name": "Settlement Decision Gate",
+      "type": "n8n-nodes-base.code",
+      "position": [880, 340],
+      "parameters": {
+        "jsCode": "const oracle     = $node['DPX Oracle — Stability Check'].json;\nconst esg        = $node['DPX ESG — Counterparty Score'].json;\nconst compliance = $node['DPX Compliance — AML Screen'].json;\n\nconst oracleStatus     = oracle.status === 'STABLE' ? 'PROCEED' : oracle.status === 'CAUTION' ? 'CAUTION' : 'HOLD';\nconst complianceStatus = compliance.status ?? 'REVIEW';\nconst esgScore         = esg.score ?? esg.esgScore ?? 0;\n\nconst approved = oracleStatus !== 'HOLD' && complianceStatus !== 'BLOCKED' && !compliance.sanctionsMatch;\n\nreturn [{ json: {\n  approved,\n  oracleStatus,\n  oracleScore:     oracle.score ?? 0,\n  esgScore,\n  esgRating:       esgScore >= 70 ? 'HIGH' : esgScore >= 40 ? 'MEDIUM' : 'LOW',\n  complianceStatus,\n  sanctionsMatch:  compliance.sanctionsMatch ?? false,\n  blockReason:     !approved ? `Blocked: oracle=${oracleStatus} compliance=${complianceStatus} sanctions=${compliance.sanctionsMatch}` : null,\n} }];"
+      }
+    },
+    {
+      "id": "if_approved",
+      "name": "Approved?",
+      "type": "n8n-nodes-base.if",
+      "position": [1100, 340],
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            { "value1": "={{ $json.approved }}", "operation": "equal", "value2": true }
+          ]
+        }
+      }
+    },
+    {
+      "id": "get_quote",
+      "name": "DPX Settlement — Get Quote",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [1320, 240],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.untitledfinancial.com/v1/settlement/quote",
+        "sendBody": true,
+        "bodyContentType": "json",
+        "jsonBody": "={\n  \"amountUsd\": {{ $node['Validate Payment Data'].json.amountUsd }},\n  \"destinationCurrency\": \"{{ $node['Validate Payment Data'].json.destinationCurrency }}\",\n  \"counterpartyWallet\": \"{{ $node['Validate Payment Data'].json.counterpartyWallet }}\"\n}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Accept", "value": "application/json" },
+            { "name": "Content-Type", "value": "application/json" },
+            { "name": "X-DPX-API-Key", "value": "={{ $env.DPX_API_KEY }}" }
+          ]
+        }
+      }
+    },
+    {
+      "id": "execute_settlement",
+      "name": "DPX Settlement — Execute",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [1540, 240],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.untitledfinancial.com/v1/settlement/execute",
+        "sendBody": true,
+        "bodyContentType": "json",
+        "jsonBody": "={\n  \"quoteId\": \"{{ $json.quoteId }}\",\n  \"senderWallet\": \"{{ $node['Validate Payment Data'].json.senderWallet }}\",\n  \"recipientWallet\": \"{{ $node['Validate Payment Data'].json.counterpartyWallet }}\",\n  \"reference\": \"{{ $node['Validate Payment Data'].json.reference }}\"\n}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Accept", "value": "application/json" },
+            { "name": "Content-Type", "value": "application/json" },
+            { "name": "X-DPX-API-Key", "value": "={{ $env.DPX_API_KEY }}" }
+          ]
+        }
+      }
+    },
+    {
+      "id": "success_response",
+      "name": "Settlement Initiated",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "position": [1760, 240],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\n  \"status\": \"initiated\",\n  \"settlementId\": \"{{ $json.settlementId }}\",\n  \"txHash\": \"{{ $json.txHash }}\",\n  \"oracleStatus\": \"{{ $node['Settlement Decision Gate'].json.oracleStatus }}\",\n  \"esgScore\": {{ $node['Settlement Decision Gate'].json.esgScore }},\n  \"complianceStatus\": \"{{ $node['Settlement Decision Gate'].json.complianceStatus }}\"\n}"
+      }
+    },
+    {
+      "id": "blocked_response",
+      "name": "Settlement Blocked",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "position": [1320, 460],
+      "parameters": {
+        "respondWith": "json",
+        "responseCode": 422,
+        "responseBody": "={\n  \"status\": \"blocked\",\n  \"reason\": \"{{ $json.blockReason }}\",\n  \"oracleStatus\": \"{{ $json.oracleStatus }}\",\n  \"complianceStatus\": \"{{ $json.complianceStatus }}\"\n}"
+      }
+    }
+  ],
+  "connections": {
+    "Webhook Trigger":               { "main": [[{ "node": "Validate Payment Data", "type": "main", "index": 0 }]] },
+    "Validate Payment Data":         { "main": [[{ "node": "DPX Oracle — Stability Check", "type": "main", "index": 0 }, { "node": "DPX ESG — Counterparty Score", "type": "main", "index": 0 }, { "node": "DPX Compliance — AML Screen", "type": "main", "index": 0 }]] },
+    "DPX Oracle — Stability Check":  { "main": [[{ "node": "Settlement Decision Gate", "type": "main", "index": 0 }]] },
+    "DPX ESG — Counterparty Score":  { "main": [[{ "node": "Settlement Decision Gate", "type": "main", "index": 0 }]] },
+    "DPX Compliance — AML Screen":   { "main": [[{ "node": "Settlement Decision Gate", "type": "main", "index": 0 }]] },
+    "Settlement Decision Gate":      { "main": [[{ "node": "Approved?", "type": "main", "index": 0 }]] },
+    "Approved?":                     { "main": [[{ "node": "DPX Settlement — Get Quote", "type": "main", "index": 0 }], [{ "node": "Settlement Blocked", "type": "main", "index": 0 }]] },
+    "DPX Settlement — Get Quote":    { "main": [[{ "node": "DPX Settlement — Execute", "type": "main", "index": 0 }]] },
+    "DPX Settlement — Execute":      { "main": [[{ "node": "Settlement Initiated", "type": "main", "index": 0 }]] }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "dpx_version": "0.1.0",
+    "docs": "https://docs.untitledfinancial.com/integrations/n8n"
+  }
+}

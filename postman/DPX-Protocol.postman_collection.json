@@ -1,0 +1,227 @@
+{
+  "info": {
+    "name": "DPX Protocol",
+    "description": "Compliance-grade cross-border settlement for AI agents and B2B treasury. Full collection: oracle, ESG, compliance, settlement quote/execute/status, integration verification, intelligence endpoints.",
+    "version": "1.0.0",
+    "_postman_id": "dpx-protocol-v1",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "DPX_API_KEY",          "value": "your_api_key_here",   "type": "string" },
+    { "key": "COUNTERPARTY_WALLET",  "value": "0x...",               "type": "string" },
+    { "key": "SENDER_WALLET",        "value": "0x...",               "type": "string" },
+    { "key": "QUOTE_ID",             "value": "",                    "type": "string" },
+    { "key": "SETTLEMENT_ID",        "value": "",                    "type": "string" },
+    { "key": "VERIFICATION_ID",      "value": "",                    "type": "string" }
+  ],
+  "auth": {
+    "type": "apikey",
+    "apikey": [
+      { "key": "key",   "value": "X-DPX-API-Key" },
+      { "key": "value", "value": "{{DPX_API_KEY}}" },
+      { "key": "in",    "value": "header" }
+    ]
+  },
+  "item": [
+    {
+      "name": "🔮 Oracle",
+      "item": [
+        {
+          "name": "Pre-Settlement Stability Check (FREE)",
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('Oracle responds', () => pm.response.to.have.status(200));",
+            "const d = pm.response.json();",
+            "pm.test('Has status', () => pm.expect(d.status).to.be.oneOf(['STABLE', 'CAUTION', 'CRITICAL']));",
+            "pm.test('Has score', () => pm.expect(d.score).to.be.a('number'));"
+          ]}}],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "url": "https://stability.untitledfinancial.com/reliability",
+            "description": "Free oracle endpoint. No API key required. Returns PROCEED/CAUTION/HOLD decision."
+          }
+        },
+        {
+          "name": "Rail Health Status",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "https://stability.untitledfinancial.com/rail-status?corridor=USD-EUR",
+              "host": ["stability.untitledfinancial.com"],
+              "path": ["rail-status"],
+              "query": [{ "key": "corridor", "value": "USD-EUR" }]
+            }
+          }
+        },
+        {
+          "name": "FX Intelligence",
+          "request": {
+            "method": "GET",
+            "url": "https://stability.untitledfinancial.com/fx-intelligence",
+            "description": "FX stress indicator for settlement timing decisions."
+          }
+        }
+      ]
+    },
+    {
+      "name": "🌿 ESG Scoring",
+      "item": [
+        {
+          "name": "Counterparty ESG Score",
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('ESG responds', () => pm.response.to.have.status(200));",
+            "const d = pm.response.json();",
+            "pm.test('Has score', () => pm.expect(d.score ?? d.esgScore).to.be.a('number'));"
+          ]}}],
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "https://esg.untitledfinancial.com/esg-score?address={{COUNTERPARTY_WALLET}}",
+              "host": ["esg.untitledfinancial.com"],
+              "path": ["esg-score"],
+              "query": [{ "key": "address", "value": "{{COUNTERPARTY_WALLET}}" }]
+            },
+            "description": "ESG counterparty score. Returns score/100, SFDR status, flags."
+          }
+        },
+        {
+          "name": "SFDR Dashboard",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "https://intelligence.untitledfinancial.com/v1/intelligence/sfdr-dashboard?address={{COUNTERPARTY_WALLET}}",
+              "host": ["intelligence.untitledfinancial.com"],
+              "path": ["v1", "intelligence", "sfdr-dashboard"],
+              "query": [{ "key": "address", "value": "{{COUNTERPARTY_WALLET}}" }]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "🛡 Compliance / AML",
+      "item": [
+        {
+          "name": "AML Screen",
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('Compliance responds', () => pm.response.to.have.status(200));",
+            "const d = pm.response.json();",
+            "pm.test('Has status', () => pm.expect(d.status).to.be.oneOf(['CLEAR','REVIEW','BLOCKED']));"
+          ]}}],
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "https://compliance.untitledfinancial.com/screen?address={{COUNTERPARTY_WALLET}}",
+              "host": ["compliance.untitledfinancial.com"],
+              "path": ["screen"],
+              "query": [{ "key": "address", "value": "{{COUNTERPARTY_WALLET}}" }]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "💳 Settlement",
+      "item": [
+        {
+          "name": "1. Get Quote",
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('Quote responds', () => pm.response.to.have.status(200));",
+            "const d = pm.response.json();",
+            "if (d.quoteId) pm.collectionVariables.set('QUOTE_ID', d.quoteId);",
+            "pm.test('Has quoteId', () => pm.expect(d.quoteId).to.be.a('string'));"
+          ]}}],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "https://api.untitledfinancial.com/v1/settlement/quote",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amountUsd\": 250000,\n  \"destinationCurrency\": \"EUR\",\n  \"counterpartyWallet\": \"{{COUNTERPARTY_WALLET}}\"\n}"
+            }
+          }
+        },
+        {
+          "name": "2. Execute Settlement",
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('Execute responds', () => pm.response.to.have.status(200));",
+            "const d = pm.response.json();",
+            "if (d.settlementId) pm.collectionVariables.set('SETTLEMENT_ID', d.settlementId);"
+          ]}}],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "https://api.untitledfinancial.com/v1/settlement/execute",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"quoteId\": \"{{QUOTE_ID}}\",\n  \"senderWallet\": \"{{SENDER_WALLET}}\",\n  \"recipientWallet\": \"{{COUNTERPARTY_WALLET}}\",\n  \"reference\": \"INV-2026-001\"\n}"
+            },
+            "description": "Run AFTER get quote. Uses QUOTE_ID set by previous request."
+          }
+        },
+        {
+          "name": "3. Poll Settlement Status",
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('Status responds', () => pm.response.to.have.status(200));",
+            "const d = pm.response.json();",
+            "pm.test('Has status', () => pm.expect(d.status).to.be.oneOf(['PENDING','CONFIRMED','FAILED']));"
+          ]}}],
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "https://api.untitledfinancial.com/v1/settlement/status?id={{SETTLEMENT_ID}}",
+              "host": ["api.untitledfinancial.com"],
+              "path": ["v1", "settlement", "status"],
+              "query": [{ "key": "id", "value": "{{SETTLEMENT_ID}}" }]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "🔗 Integration Verification",
+      "item": [
+        {
+          "name": "1. Start Verification",
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('Verify responds', () => pm.response.to.have.status(200));",
+            "const d = pm.response.json();",
+            "if (d.verificationId) pm.collectionVariables.set('VERIFICATION_ID', d.verificationId);"
+          ]}}],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "https://api.untitledfinancial.com/integration/verify",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"walletAddress\": \"{{SENDER_WALLET}}\"\n}"
+            },
+            "description": "Returns deposit address and verificationId. Send 0.01 USDC to deposit address, then poll status."
+          }
+        },
+        {
+          "name": "2. Check Verification Status",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "https://api.untitledfinancial.com/integration/status?id={{VERIFICATION_ID}}",
+              "host": ["api.untitledfinancial.com"],
+              "path": ["integration", "status"],
+              "query": [{ "key": "id", "value": "{{VERIFICATION_ID}}" }]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "📡 Intelligence",
+      "item": [
+        { "name": "Cascade Risk",    "request": { "method": "GET", "url": "https://intelligence.untitledfinancial.com/v1/intelligence/cascade" } },
+        { "name": "FX Settlement",   "request": { "method": "GET", "url": "https://intelligence.untitledfinancial.com/v1/intelligence/fx-settlement" } },
+        { "name": "Shipping Risk",   "request": { "method": "GET", "url": "https://intelligence.untitledfinancial.com/v1/intelligence/shipping-disruption" } },
+        { "name": "Geopolitical",    "request": { "method": "GET", "url": "https://intelligence.untitledfinancial.com/v1/intelligence/geopolitical-risk" } },
+        { "name": "Market Cascade",  "request": { "method": "GET", "url": "https://intelligence.untitledfinancial.com/v1/intelligence/market-cascade" } }
+      ]
+    }
+  ]
+}
