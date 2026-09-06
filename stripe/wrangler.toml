@@ -1,0 +1,17 @@
+name            = "dpx-stripe-webhook"
+main            = "webhook-bridge.js"
+compatibility_date = "2024-09-23"
+workers_dev     = true
+
+[vars]
+DPX_AGENT_URL         = "https://agent.untitledfinancial.com"
+DPX_STABILITY_URL     = "https://stability.untitledfinancial.com"
+SANDBOX_MODE          = "true"
+# Set to "false" once production Stripe account and live webhook are configured
+
+[[kv_namespaces]]
+binding  = "STRIPE_EVENTS"
+id       = "e1e524501ad94ac686ca52fb9ccde9b1"
+
+# Secrets (set via wrangler secret put, never in this file):
+#   STRIPE_WEBHOOK_SECRET — from Stripe Dashboard → Developers → Webhooks → signing secret
