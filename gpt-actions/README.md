@@ -1,51 +1,27 @@
 # DPX — GPT Actions Integration
 
-Connect DPX to any Custom GPT in under 2 minutes.
+Puts DPX inside ChatGPT as a Custom GPT with Actions: price settlements, check oracle status, score ESG risk and run settlements from a ChatGPT conversation. Users need ChatGPT Plus, Team or Enterprise to use Custom GPTs with Actions.
 
 ## Setup
 
-1. Go to [chat.openai.com](https://chat.openai.com) → **Explore GPTs** → **Create**
-2. In the **Configure** tab, scroll to **Actions** → **Create new action**
-3. Select **Import from URL** and paste:
-   ```
-   https://api.untitledfinancial.com/openapi.json
-   ```
-4. OpenAI will auto-import all available DPX tools
-5. Set **Authentication**: None (DPX free endpoints require no auth)
-6. Click **Save**
+1. Go to [chatgpt.com](https://chatgpt.com) → **Explore GPTs** → **Create** → **Configure**.
+2. **Instructions:** paste the contents of [`gpt-instructions.md`](./gpt-instructions.md).
+3. **Actions** → **Create new action** → paste the contents of [`openapi-action.yaml`](./openapi-action.yaml) into the schema editor, or import it from its raw GitHub URL.
+4. **Authentication:** None. The oracle endpoints are public; settlement execution is sandbox by default.
+5. Save, then try in the Preview pane:
+   - "What's the fee to settle $500,000 USD to EUR?"
+   - "Is the oracle stable right now?"
+   - "Get the ESG score for 0x742d35Cc6634C0532925a3b8D4C9C9a5b3e0b0c2"
 
-## Available tools in the GPT
+## What's in this folder
 
-| Tool | What it does |
+| File | What it is |
 |---|---|
-| `getSettlementQuote` | Live fee quote — core, FX, ESG, all-in rate, net amount |
-| `getEsgScore` | Live ESG score for any wallet address |
-| `getOracleReliability` | Stability status (STABLE/CAUTION/UNSTABLE) + score |
-| `getHealth` | Oracle liveness |
-| `getManifest` | Full protocol discovery — contracts, endpoints, fee structure |
+| `openapi-action.yaml` | GPT-optimized OpenAPI spec (v2): oracle status, fee quote, fee schedule, ESG score and settlement |
+| `gpt-instructions.md` | System instructions for the Custom GPT |
 
-## Example system prompt for your GPT
+## Links
 
-```
-You are a DPX treasury assistant. You can check settlement conditions,
-get live fee quotes, and verify counterparty ESG standing.
-
-Before quoting any settlement:
-1. Call getOracleReliability to confirm conditions are STABLE
-2. Call getEsgScore for the counterparty if a wallet is provided
-3. Call getSettlementQuote with amount, cross-currency flag, and ESG score
-4. Present the fee breakdown clearly
-
-If oracle returns CAUTION: note it and ask whether to proceed.
-If UNSTABLE: advise against settling and suggest retrying later.
-
-Do not provide investment advice. Stick to factual DPX protocol data.
-```
-
-## OpenAPI spec URL
-
-```
-https://api.untitledfinancial.com/openapi.json
-```
-
-Also see `openapi-action.yaml` in this directory for a trimmed GPT-Actions-optimised version.
+- [ChatGPT GPT Builder](https://chatgpt.com/gpts/editor)
+- [OpenAI Actions documentation](https://platform.openai.com/docs/actions)
+- [DPX docs: GPT Actions](https://docs.untitledfinancial.com/integrations/gpt-actions/)
