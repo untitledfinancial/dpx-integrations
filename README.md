@@ -13,14 +13,18 @@ This repo contains integration configs, tool definitions, and setup guides for c
 | Amazon Bedrock | `amazon-bedrock/` | Action Group | ✅ Ready |
 | Google Vertex AI | `google-vertex/` | Extension / Agent Builder | ✅ Ready |
 | Vapi | `vapi/` | Custom tool functions | ✅ Ready |
-| ElevenLabs | See [dpx-elevenlabs-starter](https://github.com/untitledfinancial/dpx-elevenlabs-starter) | Conversational AI | ✅ Live |
+| ElevenLabs | Starter kit available on request | Conversational AI | ✅ Live |
 | LangChain | [PyPI: dpx-langchain](https://pypi.org/project/dpx-langchain/) | Python package | ✅ Live |
 | CrewAI | [PyPI: dpx-crewai](https://pypi.org/project/dpx-crewai/) | Python package | ✅ Live |
+| Python SDK | [PyPI: dpx-sdk](https://pypi.org/project/dpx-sdk/) | Python package | ✅ Live |
+| Agent toolkit | [npm: @untitledfinancial/dpx-agent-toolkit](https://www.npmjs.com/package/@untitledfinancial/dpx-agent-toolkit) | npm package | ✅ Live |
+| x402 payments | [npm: @untitledfinancial/dpx-x402](https://www.npmjs.com/package/@untitledfinancial/dpx-x402) | npm package | ✅ Live |
+| Stripe | `stripe/` | Webhook bridge Worker + agent toolkit | ✅ Live |
 | n8n | `n8n/` | HTTP nodes | ✅ Ready |
 | Relevance AI | `relevance-ai/` | API tools | ✅ Ready |
 | Microsoft Power Automate | `power-automate/` | HTTP connector | ✅ Ready |
 | Salesforce Agentforce | `salesforce/` | External Services + Flow | ✅ Ready |
-| MCP (Model Context Protocol) | `mcp.untitledfinancial.com/mcp` | 25 live tools | ✅ Live |
+| MCP (Model Context Protocol) | `mcp.untitledfinancial.com/mcp` · [npm: @untitledfinancial/dpx-mcp](https://www.npmjs.com/package/@untitledfinancial/dpx-mcp) | 113 live tools | ✅ Live |
 
 ## Core endpoints
 
